@@ -15,11 +15,11 @@ public class Main {
 	static int n;
 	static Puzzle[][] map;
 	static int[][] hole;
+	static long score = 0;
+	static int[] holecount = new int[3000];
+	static int[] sparecount = new int[3000];
 	static int[] dx = {-1, 0, 1, 0};
 	static int[] dy = {0, 1, 0, -1};
-	static int[] sparecnt = new int[3000];
-	static int[] holecnt = new int[3000];
-	static long result = 0;
 	public static void main(String[] args) throws IOException{
 		BufferedReader br = new BufferedReader(new InputStreamReader(System.in));
 		StringTokenizer st = new StringTokenizer(br.readLine());
@@ -36,56 +36,70 @@ public class Main {
 				for (int i = 0; i < n; i++) {
 					for (int j = 0; j < n; j++) {
 						if (i == 0) hole[i][j]++;
-						if (j == 0) hole[i][j]++;
 						if (i == n - 1) hole[i][j]++;
+						if (j == 0) hole[i][j]++;
 						if (j == n - 1) hole[i][j]++;
 					}
 				}
 			}
 			else if (comm == 200) {
 				int x = Integer.parseInt(st.nextToken()) - 1;
-                int y = Integer.parseInt(st.nextToken()) - 1;
-                int u = Integer.parseInt(st.nextToken());
-                int r = Integer.parseInt(st.nextToken());
-                int d = Integer.parseInt(st.nextToken());
-                int l = Integer.parseInt(st.nextToken());
+				int y = Integer.parseInt(st.nextToken()) - 1;
+				int u = Integer.parseInt(st.nextToken());
+				int r = Integer.parseInt(st.nextToken());
+				int d = Integer.parseInt(st.nextToken());
+				int l = Integer.parseInt(st.nextToken());
                 if (hole[x][y] == 4) removeHole(x, y);
-                map[x][y] = new Puzzle(u, r, d, l);
-                holeCheck(x, y, 1);
+				Puzzle p = new Puzzle(u, r, d, l);
+				map[x][y] = p;
+				holeCheck(x, y, 1);
 			}
 			else if (comm == 300) {
 				int x = Integer.parseInt(st.nextToken()) - 1;
-                int y = Integer.parseInt(st.nextToken()) - 1;
-                holeCheck(x, y, -1);
-                map[x][y] = null;
+				int y = Integer.parseInt(st.nextToken()) - 1;
+				holeCheck(x, y, -1);
+				map[x][y] = null;
                 if (hole[x][y] == 4) addHole(x, y);
 			}
 			else if (comm == 400) {
-                int u = Integer.parseInt(st.nextToken());
-                int r = Integer.parseInt(st.nextToken());
-                int d = Integer.parseInt(st.nextToken());
-                int l = Integer.parseInt(st.nextToken());
-                int type = getType(new int[] {u, r, d, l});
-                result += holecnt[type];
-                sparecnt[type]++;
+				int u = Integer.parseInt(st.nextToken());
+				int r = Integer.parseInt(st.nextToken());
+				int d = Integer.parseInt(st.nextToken());
+				int l = Integer.parseInt(st.nextToken());
+				
+				int type = getType(new int[] {u, r, d, l});
+				sparecount[type]++;
+				score += holecount[type];
 			}
 			else {
-				System.out.println(result);
+				System.out.println(score);
 			}
 		}
 	}
 	
-	static int getType(int[] s) {
-		int max = 3000;
-		
+	static void holeCheck(int x, int y, int v) {
 		for (int i = 0; i < 4; i++) {
-			int num = 0;
-			for (int j = 0; j < 4; j++) {
-				num = num * 10 + s[(i + j) % 4];
-			}
-			max = Math.min(num, max);
+			int nx = x + dx[i];
+			int ny = y + dy[i];
+			
+			if (nx < 0 || ny < 0 || nx >= n || ny >= n) continue;
+			
+			if (v == -1 && map[nx][ny] == null && hole[nx][ny] == 4) removeHole(nx, ny);
+			hole[nx][ny] += v;
+			if (v == 1 && map[nx][ny] == null && hole[nx][ny] == 4) addHole(nx, ny);
 		}
-		return max;
+	}
+	
+	static void addHole(int x, int y) {
+		int type = getHoleType(x, y);
+		holecount[type] += 1;
+		score += sparecount[type];
+	}
+	
+	static void removeHole(int x, int y) {
+		int type = getHoleType(x, y);
+		holecount[type] -= 1;
+		score -= sparecount[type];
 	}
 	
 	static int getHoleType(int x, int y) {
@@ -96,47 +110,33 @@ public class Main {
 			int ny = y + dy[i];
 			
 			if (nx < 0 || ny < 0 || nx >= n || ny >= n) tmp[i] = 1;
-			else tmp[i] = shape(nx, ny, (i + 2) % 4);
+			else {
+				Puzzle p = map[nx][ny];
+				
+				if (i == 0) tmp[i] = p.d;
+				else if (i == 1) tmp[i] = p.l;
+				else if (i == 2) tmp[i] = p.u;
+				else tmp[i] = p.r;
+			}
+			
+			if (tmp[i] == 0) tmp[i] = 2;
+			else if (tmp[i] == 2) tmp[i] = 0;
 		}
 		return getType(tmp);
 	}
 	
-	static void removeHole(int x, int y) {
-		int type = getHoleType(x, y);
-		holecnt[type]--;
-		result -= sparecnt[type];
-	}
-	
-	static void addHole(int x, int y) {
-		int type = getHoleType(x, y);
-		holecnt[type]++;
-		result += sparecnt[type];
-	}
-	
-	static void holeCheck(int x, int y, int idx) {
+	static int getType(int[] p) {
+		int type = 0;
+		
 		for (int i = 0; i < 4; i++) {
-			int nx = x + dx[i];
-			int ny = y + dy[i];
+			int cur = 0;
+			cur += p[i % 4] * 1000;
+			cur += p[(i + 1) % 4] * 100;
+			cur += p[(i + 2) % 4] * 10;
+			cur += p[(i + 3) % 4];
 			
-			if (nx < 0 || ny < 0 || nx >= n || ny >= n) continue;
-			if (hole[nx][ny] == 4 && idx == -1 && map[nx][ny] == null) removeHole(nx, ny); 
-			hole[nx][ny] += idx;
-			if (hole[nx][ny] == 4 && idx == 1 && map[nx][ny] == null) addHole(nx, ny); 
+			type = Math.max(type, cur);
 		}
-	}
-	
-	static int shape(int x, int y, int idx) {
-		Puzzle p = map[x][y];
-		
-		int cur = -1;
-		if (idx == 0) cur = p.u;
-		else if (idx == 1) cur = p.r;
-		else if (idx == 2) cur = p.d;
-		else cur = p.l;
-		
-		if (cur == 0) cur = 2;
-		else if (cur == 2) cur = 0;
-		
-		return cur;
+		return type;
 	}
 }
