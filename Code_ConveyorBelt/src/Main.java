@@ -3,205 +3,189 @@ import java.util.*;
 
 public class Main {
 	static class Box {
-        int id;
-        int inputTurn;
-        int start;
-        int weight;
-        int pos;
-        int stopCount;
-        boolean onBelt;
-        boolean broken;
-        int result;
-
-        public Box(int id, int inputTurn, int start, int weight) {
-            this.id = id;
-            this.inputTurn = inputTurn;
-            this.start = start;
-            this.weight = weight;
-            this.pos = start;
-        }
-    }
+		int num, t, cur, w;
+		boolean onBelt = false;
+		boolean isBroken = false;
+		int turn = 0;
+		int result;
+		
+		public Box(int num, int t, int cur, int w) {
+			this.num = num;
+			this.t = t;
+			this.cur = cur;
+			this.w = w;
+		}
+	}
 	static int n, b;
-	static int cnt = 0;
-	static int[] dx = {0, 1, 0, -1, 0};
-	static int[] dy = {0, 0, -1, 0, 1};
 	static int[][] map;
 	static Box[] boxes;
+	static int[] dx = {0, 1, 0, -1, 0};
+	static int[] dy = {0, 0, -1, 0, 1};
 	static int[] board;
-	static int[] target;
-	static int[] memo;
-	static int[] winner;
+	static int[] target, winner, memo;
 	static boolean[] moved;
-	public static void main(String[] args) throws IOException {
-        BufferedReader br = new BufferedReader(new InputStreamReader(System.in));
-        n = Integer.parseInt(br.readLine());
-
-        map = new int[n][n];
-        board = new int[n * n];
-
-        for (int i = 0; i < n; i++) {
-            StringTokenizer st = new StringTokenizer(br.readLine());
-            for (int j = 0; j < n; j++) {
-                map[i][j] = Integer.parseInt(st.nextToken());
-            }
-        }
-
-        b = Integer.parseInt(br.readLine());
-        boxes = new Box[b + 1];
-
-        for (int id = 1; id <= b; id++) {
-            StringTokenizer st = new StringTokenizer(br.readLine());
-            int t = Integer.parseInt(st.nextToken());
-            int r = Integer.parseInt(st.nextToken()) - 1;
-            int c = Integer.parseInt(st.nextToken()) - 1;
-            int w = Integer.parseInt(st.nextToken());
-
-            int start = r * n + c;
-            boxes[id] = new Box(id, t, start, w);
-        }
-
-        target = new int[b + 1];
-        winner = new int[n * n];
-        memo = new int[b + 1];
-        moved = new boolean[b + 1];
-
-        for (int T = 1; T <= 200 && cnt < b; T++) {
-            move();
-            loadAndBreak(T);
-            insert(T);
-        }
-
-        StringBuilder sb = new StringBuilder(); 
-        for (int id = 1; id <= b; id++) {
-            if (id > 1) sb.append(' ');
-
-            sb.append(boxes[id].result);
-        }
-
-        System.out.println(sb);
-    }
-	
-	static void move() {
-		Arrays.fill(target, -1);
-		Arrays.fill(winner, -1);
-		Arrays.fill(memo, -1);
-		Arrays.fill(moved, false);
+	public static void main(String[] args) throws IOException{
+		BufferedReader br = new BufferedReader(new InputStreamReader(System.in));
+		StringTokenizer st = new StringTokenizer(br.readLine());
 		
-		for (int i = 1; i <= b; i++) {
-			Box b = boxes[i];
-			if (!b.onBelt) continue;
-			
-			int x = b.pos / n;
-			int y = b.pos % n;
-			int d = map[x][y];
-			
-			int nx = x + dx[d];
-			int ny = y + dy[d];
-			int num = nx * n + ny;
-			
-			target[b.id] = num;
-			
-			if (winner[num] != -1) {
-				if (b.weight > boxes[winner[num]].weight) winner[num] = b.id;
-				else if (b.weight == boxes[winner[num]].weight && b.id < winner[num]) winner[num] = b.id;
-			}
-			else winner[num] = b.id;
-		}
-		
-		for (int i = 1; i <= b; i++) {
-			if (boxes[i].onBelt) {
-				moved[i] = canMove(i);
+		n = Integer.parseInt(st.nextToken());
+		map = new int[n][n];
+		board = new int[n * n];
+		for (int i = 0; i < n; i++) {
+			st = new StringTokenizer(br.readLine());
+			for (int j = 0; j < n; j++) {
+				map[i][j] = Integer.parseInt(st.nextToken());
 			}
 		}
 		
+		st = new StringTokenizer(br.readLine());
+		b = Integer.parseInt(st.nextToken());
+		boxes = new Box[b + 1];
 		for (int i = 1; i <= b; i++) {
-			Box b = boxes[i];
-			if (b.onBelt && moved[i]) board[b.pos] = 0;
+			st = new StringTokenizer(br.readLine());
+			int t = Integer.parseInt(st.nextToken());
+			int r = Integer.parseInt(st.nextToken()) - 1;
+			int c = Integer.parseInt(st.nextToken()) - 1;
+			int w = Integer.parseInt(st.nextToken());
+			int num = r * n + c;
+			Box box = new Box(i, t, num, w);
+			boxes[i] = box;
+		}
+		
+		int T = 1;
+		while (T <= 200) {
+			move();
+			updown(T);
+			start(T);
+			
+			T++;
 		}
 		
 		for (int i = 1; i <= b; i++) {
-			Box b = boxes[i];
-			if (!b.onBelt) continue;
-			
-			if (moved[i]) {
-				b.pos = target[i];
-				b.stopCount = 0;
-				board[b.pos] = b.id;
-			}
-			else b.stopCount++;
+			System.out.print(boxes[i].result + " ");
 		}
 	}
 	
-	static boolean canMove(int num) {
-		if (memo[num] != -1) return memo[num] == 1;
-		
-		int next = target[num];
-		
-		if (winner[next] != num) {
-			memo[num] = 0;
-			return false;
-		}
-		
-		int front = board[next];
-		if (front == 0) {
-			memo[num] = 1;
-			return true;
-		} 
-		
-		memo[num] = canMove(front) ? 1 : 0;
-		return memo[num] == 1;
-	}
-	
-	static void loadAndBreak(int t) {
-		for (int i = 1; i <= b; i++) {
-			Box b = boxes[i];
-			
-			if (!b.onBelt) continue;
-			
-			int x = b.pos / n;
-			int y = b.pos % n;
-			if (map[x][y] == 9) {
-				board[b.pos] = 0;
-				b.onBelt = false;
-				
-				if (b.broken) b.result = t * -1;
-				else b.result = t;
-			
-				cnt++;
-			}
-		}
-		
-		for (int i = 1; i <= b; i++) {
-			if (boxes[i].onBelt && boxes[i].stopCount >= 3) boxes[i].broken = true;
-		}
-	}
-	
-	static void insert(int t) {
+	static void start(int T) {
 		int[] tmp = new int[n * n];
 		
 		for (int i = 1; i <= b; i++) {
 			Box b = boxes[i];
-			if (b.onBelt || b.result != 0) continue;
-			if (b.inputTurn > t) continue;
+			if (b.onBelt) continue;
+			if (b.result != 0) continue;
+			if (b.t > T) continue;
 			
-			int cur = b.start;
-			if (board[cur] != 0) continue;
+			int s = b.cur;
+			if (board[s] != 0) continue;
 			
-			int num = tmp[cur];
-			if (num == 0 || b.inputTurn < boxes[num].inputTurn) tmp[cur] = i;
+			if (tmp[s] == 0) tmp[s] = b.num;
+			else {
+				Box prev = boxes[tmp[s]];
+				if (prev.t > b.t) tmp[s] = b.num;
+			}
+			
 		}
 		
-		for (int cell = 0; cell < n * n; cell++) {
-            int id = tmp[cell];
+		for (int i = 0; i < n * n; i++) {
+			if (tmp[i] == 0) continue;
+			
+			Box b = boxes[tmp[i]];
+			
+			b.onBelt = true;
+			b.turn = 0;
+			board[i] = b.num;
+		}
+		
+	}
+	
+	static void updown(int T) {
+		for (int i = 1; i <= b; i++) {
+			Box b = boxes[i];
+			if (!b.onBelt) continue;
+			int r = b.cur / n;
+			int c = b.cur % n;
+			
+			if (map[r][c] == 9) {
+				if (b.isBroken) b.result = -T;
+				else b.result = T;
+				
+				board[b.cur] = 0;
+				b.onBelt = false;
+			}
+			else {
+				if (b.turn >= 3) b.isBroken = true;
+			}
+		}
+	}
+	
+	static void move() {
+		target = new int[b + 1];
+		winner = new int[n * n];
+		memo = new int[b + 1];
+		moved = new boolean[b + 1];
+		
+		for (int i = 1; i <= b; i++) {
+			Box b = boxes[i];
+			if (!b.onBelt) continue;
+			
+			int r = b.cur / n;
+			int c = b.cur % n;
+			int d = map[r][c];
+			
+			int nx = r + dx[d];
+			int ny = c + dy[d];
+			
+			int next = nx * n + ny;
+			
+			target[i] = next;
+			
+			if (winner[next] != 0) {
+				Box tmp = boxes[winner[next]];
+				if (b.w > tmp.w) winner[next] = b.num;
+				else if (b.w == tmp.w && b.num < tmp.num) winner[next] = b.num;
+			}
+			else winner[next] = b.num;
+ 		}
 
-            if (id == 0) continue;
-            Box box = boxes[id];
-
-            box.onBelt = true;
-            box.pos = cell;
-            box.stopCount = 0;
-
-            board[cell] = id;
+		 for (int i = 1; i <= b; i++) {
+            if (boxes[i].onBelt) {
+                moved[i] = canMove(i);
+            }
         }
+		
+		for (int i = 1; i <= b; i++) {
+			Box b = boxes[i];
+			if (!b.onBelt) continue;
+			
+			int next = target[i];
+			if (winner[next] == b.num && moved[i]) {
+				board[b.cur] = 0;
+			}
+		}
+		
+		for (int i = 1; i <= b; i++) {
+			Box b = boxes[i];
+			if (!b.onBelt) continue;
+			
+			int next = target[i];
+			if (winner[next] == b.num && moved[i]) {
+				board[next] = b.num;
+				b.cur = next;
+				b.turn = 0;
+			}
+			else b.turn++;
+		}		
+	}
+
+	
+	static boolean canMove(int num) {
+	    int next = target[num];
+
+	    if (winner[next] != num) return false;
+
+	    int front = board[next];
+	    if (front == 0) return true;
+
+	    return canMove(front);
 	}
 }
